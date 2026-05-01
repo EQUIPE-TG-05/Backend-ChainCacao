@@ -1,0 +1,115 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  AGRICULTEUR
+  COOPERATIVE
+  TRANSFORMATEUR
+  EXPORTATEUR
+  ADMIN
+}
+
+enum StatutLot {
+  ENREGISTRE
+  COOPERATIVE
+  TRANSFORMATEUR
+  EXPORTE
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  password      String
+  nom           String
+  prenom        String
+  telephone     String?
+  role          Role
+  organisation  String?
+  region        String?
+  walletAddress String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  lotsCreated   Lot[]      @relation("LotCreateur")
+  transfersFrom Transfer[] @relation("TransfertDe")
+  transfersTo   Transfer[] @relation("TransfertVers")
+
+  @@map("users")
+}
+
+model Lot {
+  id            String    @id @default(uuid())
+  lotId         String    @unique
+  espece        String
+  poidsKg       Float
+  latitude      Float
+  longitude     Float
+  altitude      Float?
+  dateRecolte   DateTime
+  description   String?
+  statut        StatutLot @default(ENREGISTRE)
+
+  createurId      String
+  createur        User      @relation("LotCreateur", fields: [createurId], references: [id])
+  acteurActuelId  String?
+
+  txHashCreation      String?
+  hashDocuments       String?
+  blockchainConfirmed Boolean @default(false)
+  qrCodeUrl           String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  transfers Transfer[]
+  documents LotDocument[]
+
+  @@map("lots")
+}
+
+model Transfer {
+  id           String    @id @default(uuid())
+  lotId        String
+  lot          Lot       @relation(fields: [lotId], references: [id])
+
+  deActeurId   String
+  deActeur     User      @relation("TransfertDe", fields: [deActeurId], references: [id])
+
+  versActeurId String
+  versActeur   User      @relation("TransfertVers", fields: [versActeurId], references: [id])
+
+  statutApres         StatutLot
+  notes               String?
+  poidsVerifie        Float?
+  txHash              String?
+  blockchainConfirmed Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  @@map("transfers")
+}
+
+model LotDocument {
+  id       String @id @default(uuid())
+  lotId    String
+  lot      Lot    @relation(fields: [lotId], references: [id])
+
+  nom      String
+  type     String
+  url      String
+  sha256   String
+  tailleMo Float?
+
+  createdAt DateTime @default(now())
+
+  @@map("documents")
+}
